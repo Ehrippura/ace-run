@@ -9,6 +9,11 @@
     - 最近啟動記錄
 - [x] 視窗大小設計為全域共用，儲存於 WorkspaceConfig（非各 Workspace 獨立）
 - [x] `WindowState` 存的是 **DIP**（`WidthDip` / `HeightDip`），不是實體像素。原本直接存 `AppWindow.Size`，而檔案裡沒有任何欄位記得那是在哪個縮放下量到的——在 100% 螢幕調好的大小，下次於 150% 螢幕啟動就還原成 2/3 的邏輯尺寸。單位改變靠**鍵名**而非 `WorkspaceConfig.Version` 區分：`SaveConfig` 每次寫入都會蓋上當前版本號，而啟動修復（`MigrateOrInitialize` → `EnsureUsable`）可能在視窗尺寸重存之前就觸發它，版本閘門會把還是像素的值標記成 DIP。舊檔的 `Width` / `Height` 只作為遷移輸入讀取，用當前 scale 換算一次（在使用者用同一台螢幕啟動時正確，否則也不比舊行為差），之後只寫 DIP 那組。
+- [x] 存的是**還原狀態**的尺寸，不論關閉當下視窗是最小化還是最大化。尺寸只在 `MainWindow_Closed` 寫入（關閉鈕、工作列的「關閉視窗」、托盤的「結束」都走這裡），原本一律讀 `AppWindow.Size`：最小化時那是工作列上的殘影，實測寫出 `{"WidthDip":160,"HeightDip":28}`，下次啟動被夾回最小尺寸，使用者原本的大小就此遺失；最大化時那是工作區加上伸出螢幕外的邊框，不是使用者選的大小。這兩個狀態改讀 Win32 `GetWindowPlacement` 的 `rcNormalPosition`（Windows App SDK 的 `OverlappedPresenter` 只報狀態、不報還原後的尺寸），只取寬高——它的原點是 workspace 座標，位移不影響尺寸。選擇判斷在 `WindowPlacement.ResolveSavedSize`（core 層純函式）。
+    - 不採「最小化就不存」：尺寸只在關閉時寫入，跳過會連同這次執行中的縮放一起丟掉，首次執行更是什麼都沒存到。讀不到 `rcNormalPosition` 時才退回不存——上一次存的至少是使用者選的大小。
+    - 還原狀態仍讀 `AppWindow.Size`，行為不變。兩者在那裡可能不同（貼齊後的視窗，`rcNormalPosition` 是貼齊前的矩形），這次只修當下尺寸明顯錯誤的兩個狀態。
+    - 不記住「最大化」本身：`WindowState` 沒有這個欄位，下次啟動一律以還原尺寸、非最大化開啟。
+    - 已經被寫成 160×28 的設定檔不另做修復：下次啟動被夾回最小尺寸，使用者調整後的下一次關閉就會存回正確的值。
 - [x] Workspace 屬性：
     - Id (GUID)
     - 名稱 (Name)

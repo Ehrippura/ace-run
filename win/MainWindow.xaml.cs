@@ -9,8 +9,12 @@ using Microsoft.UI.Xaml.Controls;
 using System;
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
+using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using Windows.Graphics;
+using Windows.Win32;
+using Windows.Win32.Foundation;
+using Windows.Win32.UI.WindowsAndMessaging;
 using WinRT.Interop;
 
 namespace ace_run;
@@ -146,21 +150,45 @@ public sealed partial class MainWindow : Window
     /// The scale is read live rather than reused from startup: the window may have been dragged
     /// to a display at another DPI since, and storing raw pixels is what used to make a size
     /// saved on one monitor restore wrong on the other.
+    ///
+    /// Minimized or maximized, <c>AppWindow.Size</c> is not the user's size, and the restored
+    /// one is read from the OS instead — see <see cref="WindowPlacement.ResolveSavedSize"/>.
+    /// Every exit reaches this through <see cref="MainWindow_Closed"/>: the close button, the
+    /// taskbar's "Close window" (which works on a minimized window), and the tray's Exit.
     /// </summary>
     private void SaveWindowSize()
     {
-        var size = AppWindow.Size;
-        if (size.Width <= 0 || size.Height <= 0) return;
+        var live = AppWindow.Size;
 
-        var scale = CurrentScale;
-        if (scale <= 0) return;
+        // A presenter other than OverlappedPresenter counts as restored. This window never
+        // has one; the check only has to tell minimized and maximized apart from the rest.
+        var restored = AppWindow.Presenter is not OverlappedPresenter
+            { State: OverlappedPresenterState.Minimized or OverlappedPresenterState.Maximized };
 
-        _workspaceConfig.WindowState = new Models.WindowState
-        {
-            WidthDip = WindowPlacement.ToDip(size.Width, scale),
-            HeightDip = WindowPlacement.ToDip(size.Height, scale),
-        };
+        var saved = WindowPlacement.ResolveSavedSize(
+            new PixelSize(live.Width, live.Height),
+            restored ? null : ReadNormalSize(),
+            restored,
+            CurrentScale);
+        if (saved is null) return;
+
+        _workspaceConfig.WindowState = saved;
         DataService.SaveConfig(_workspaceConfig);
+    }
+
+    /// <summary>
+    /// The window's size in its restored state, in physical pixels, or null if the OS will not
+    /// say. Win32 because Windows App SDK has no equivalent: <c>OverlappedPresenter</c> reports
+    /// the state and nothing about the size it restores to.
+    /// </summary>
+    private PixelSize? ReadNormalSize()
+    {
+        var placement = new WINDOWPLACEMENT { length = (uint)Marshal.SizeOf<WINDOWPLACEMENT>() };
+        if (!PInvoke.GetWindowPlacement((HWND)WindowNative.GetWindowHandle(this), ref placement))
+            return null;
+
+        var normal = placement.rcNormalPosition;
+        return new PixelSize(normal.right - normal.left, normal.bottom - normal.top);
     }
 
     /// <summary>

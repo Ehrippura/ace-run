@@ -6,3 +6,4 @@ UnregisterHotKey
 GetDpiForWindow
 SetForegroundWindow
 GetForegroundWindow
+GetWindowPlacement

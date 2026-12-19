@@ -90,6 +90,53 @@ public static class WindowPlacement
     }
 
     /// <summary>
+    /// The size to persist when the window closes, in DIPs — or null to leave the saved one as
+    /// it is.
+    /// </summary>
+    /// <param name="live">What <c>AppWindow.Size</c> reports right now.</param>
+    /// <param name="normal">
+    /// The size the window has in its restored state — <c>GetWindowPlacement</c>'s
+    /// <c>rcNormalPosition</c> — or null when it could not be read.
+    /// </param>
+    /// <param name="restored">
+    /// Whether the window is in its restored state, neither minimized nor maximized.
+    /// </param>
+    /// <remarks>
+    /// The live size is only the user's size in the restored state. Minimized, it is the
+    /// taskbar stub — 160×28 DIP, which is what a minimized close used to write, and which the
+    /// next launch could only clamp back up to the minimum. Maximized, it is the work area plus
+    /// the resize border hanging off-screen: a size the user never chose, and one that hides
+    /// the size they did choose to come back to. Both states keep that chosen size in
+    /// <paramref name="normal"/>, so that is what gets stored.
+    ///
+    /// <paramref name="normal"/> rather than skipping the save. The size is only written on
+    /// close, so skipping would also drop any resize made earlier in the same session, and a
+    /// first session would leave nothing saved at all. If it cannot be read, skipping is the
+    /// fallback — the previous save is a size the user chose, the live one is not.
+    ///
+    /// The restored state keeps using <paramref name="live"/>, as before. The two can differ
+    /// there — Windows keeps a snapped window's pre-snap rect as its normal one — and this
+    /// change is about the states where the live size was plainly wrong, not about that one.
+    ///
+    /// Only the size is taken from <c>rcNormalPosition</c>; its origin is in workspace
+    /// coordinates, which shifts the position and leaves the width and height alone. It is in
+    /// the same physical pixels as <c>AppWindow.Size</c> for a per-monitor-aware window.
+    /// </remarks>
+    public static WindowState? ResolveSavedSize(PixelSize live, PixelSize? normal, bool restored, double scale)
+    {
+        if (scale <= 0) return null;
+
+        var size = restored ? live : normal;
+        if (size is not { Width: > 0, Height: > 0 } usable) return null;
+
+        return new WindowState
+        {
+            WidthDip = ToDip(usable.Width, scale),
+            HeightDip = ToDip(usable.Height, scale),
+        };
+    }
+
+    /// <summary>
     /// Centres <paramref name="size"/> over <paramref name="anchor"/>, then clamps it into
     /// <paramref name="workArea"/>.
     /// </summary>

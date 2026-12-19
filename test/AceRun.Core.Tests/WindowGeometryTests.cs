@@ -153,6 +153,96 @@ public class WindowPlacementTests
         if (h <= 0) Assert.Equal(WindowPlacement.DefaultHeightDip, size.Height);
     }
 
+    // --- ResolveSavedSize ---
+
+    [Fact]
+    public void A_restored_window_saves_its_live_size_in_dips()
+    {
+        var saved = WindowPlacement.ResolveSavedSize(
+            live: new PixelSize(1200, 900), normal: null, restored: true, scale: 1.5);
+
+        Assert.NotNull(saved);
+        Assert.Equal(800, saved.WidthDip);
+        Assert.Equal(600, saved.HeightDip);
+    }
+
+    [Fact]
+    public void A_restored_window_ignores_the_normal_size()
+    {
+        // Behaviour unchanged for the restored state: what is on screen is what is saved.
+        var saved = WindowPlacement.ResolveSavedSize(
+            live: new PixelSize(1200, 900), normal: new PixelSize(1500, 1050), restored: true, scale: 1.5);
+
+        Assert.Equal(800, saved!.WidthDip);
+        Assert.Equal(600, saved.HeightDip);
+    }
+
+    [Fact]
+    public void A_minimized_window_saves_its_restored_size_not_the_taskbar_stub()
+    {
+        // The regression: closing while minimized wrote {"WidthDip":160,"HeightDip":28} —
+        // the minimized window's own size — and the next launch clamped that to the minimum.
+        // 240x42px is that stub at 150%.
+        var saved = WindowPlacement.ResolveSavedSize(
+            live: new PixelSize(240, 42), normal: new PixelSize(1500, 1050), restored: false, scale: 1.5);
+
+        Assert.Equal(1000, saved!.WidthDip);
+        Assert.Equal(700, saved.HeightDip);
+    }
+
+    [Fact]
+    public void A_maximized_window_saves_the_size_it_restores_to()
+    {
+        // Maximized, the live size is the work area plus the off-screen resize border.
+        var saved = WindowPlacement.ResolveSavedSize(
+            live: new PixelSize(1936, 1056), normal: new PixelSize(1120, 760), restored: false, scale: 1.0);
+
+        Assert.Equal(1120, saved!.WidthDip);
+        Assert.Equal(760, saved.HeightDip);
+    }
+
+    [Fact]
+    public void Without_a_normal_size_a_minimized_close_saves_nothing_rather_than_the_stub()
+    {
+        // Null leaves the previous save in place — a size the user chose, unlike the live one.
+        Assert.Null(WindowPlacement.ResolveSavedSize(
+            live: new PixelSize(240, 42), normal: null, restored: false, scale: 1.5));
+    }
+
+    [Theory]
+    [InlineData(0, 900)]
+    [InlineData(1200, 0)]
+    [InlineData(-1, -1)]
+    public void A_size_with_a_non_positive_dimension_is_not_saved(int w, int h)
+    {
+        Assert.Null(WindowPlacement.ResolveSavedSize(new PixelSize(w, h), null, restored: true, 1.0));
+        Assert.Null(WindowPlacement.ResolveSavedSize(new PixelSize(1200, 900), new PixelSize(w, h), restored: false, 1.0));
+    }
+
+    [Fact]
+    public void A_non_positive_scale_saves_nothing()
+    {
+        Assert.Null(WindowPlacement.ResolveSavedSize(new PixelSize(1200, 900), null, restored: true, scale: 0));
+    }
+
+    [Theory]
+    [InlineData(1.0)]
+    [InlineData(1.25)]
+    [InlineData(1.5)]
+    [InlineData(1.75)]
+    [InlineData(2.0)]
+    public void A_saved_normal_size_reopens_at_the_same_size(double scale)
+    {
+        // Save from the restored rect, restore through ResolveStartupSize: the window has to
+        // come back at the size it would have un-minimized to.
+        var normal = new PixelSize(WindowPlacement.ToPixels(1000, scale), WindowPlacement.ToPixels(700, scale));
+
+        var saved = WindowPlacement.ResolveSavedSize(new PixelSize(1, 1), normal, restored: false, scale);
+        var reopened = WindowPlacement.ResolveStartupSize(saved, scale, new PixelSize(10000, 10000));
+
+        Assert.Equal(normal, reopened);
+    }
+
     // --- MinimumSize ---
 
     [Fact]
