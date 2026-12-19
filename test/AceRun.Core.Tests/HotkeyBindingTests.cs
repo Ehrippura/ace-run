@@ -161,5 +161,6 @@ public class HotkeyBindingTests
         Assert.Equal(AppTheme.System, settings.Theme);
         Assert.Equal(string.Empty, settings.Language);
         Assert.False(settings.HideOnLaunch);
+        Assert.Equal(string.Empty, settings.FileManagerPath);
     }
 }

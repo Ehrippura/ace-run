@@ -5,7 +5,7 @@
 ## 1. 資料模型
 
 - [x] 新增 `Models/AppSettings.cs`，含三個型別：
-  - `AppSettings`：`Hotkey`（`HotkeyBinding?`，null = 停用）、`StartWithWindows`、`CloseToTray`（預設 `true`，維持現行行為）、`Theme`、`Language`（`""` = 跟隨系統）、`HideOnLaunch`。
+  - `AppSettings`：`Hotkey`（`HotkeyBinding?`，null = 停用）、`StartWithWindows`、`CloseToTray`（預設 `true`，維持現行行為）、`Theme`、`Language`（`""` = 跟隨系統）、`HideOnLaunch`、`FileManagerPath`（`""` = 檔案總管，見 §9）。
     - 第十二階段 B 期另加 `Automation`（`AutomationMode`：`Off` / `ReadOnly` / `Full`，預設 `Off`）與 `AutomationAllowAdminLaunch`（預設 false）。這兩個是唯一不以「維持現行行為」為預設理由的欄位——在它們出現之前根本沒有這個介面，預設關閉才是那個行為的延續。理由見 [12-mcp-automation.md](12-mcp-automation.md) §B6。
   - `AppTheme`：`System` / `Light` / `Dark`。
   - `HotkeyBinding`：`VirtualKeyModifiers Modifiers` + `VirtualKey Key`。兩者都是 WinRT enum，靠 `DataService.JsonOptions` 既有的 `JsonStringEnumConverter` 存成 `"Control, Menu"` / `"Space"` 這種人看得懂的字串，不另寫轉換器。
@@ -47,7 +47,7 @@
 
 ## 6. 設定視窗（`SettingsWindow.xaml`）
 
-- [x] 獨立 `Window` 而非 `ContentDialog`：項目分成七張卡（第十二階段 B 期後為十張），塞進對話框會過高，且即時套用的互動與另外兩個對話框的確定／取消流程不同調。
+- [x] 獨立 `Window` 而非 `ContentDialog`：項目分成七張卡（第十二階段 B 期後為十張，加上 §9 的檔案瀏覽器為十一張），塞進對話框會過高，且即時套用的互動與另外兩個對話框的確定／取消流程不同調。
 - [x] `MicaBackdrop` + `ExtendsContentIntoTitleBar`，標題列只有一個靠左的標題文字，`SetTitleBar` 整條。**不需要** `UpdateTitleBarInsets` 那套實體像素÷scale 的算術——標題列右端沒有任何控制項，caption strip 底下是空的。
 - [x] 尺寸於建構子決定（560×680 DIP），沿用 `MainWindow.ApplyInitialWindowSize()` 的 DPI 手法（`GetDpiForWindow`，`AppWindow.Resize` 吃實體像素）；`IsMaximizable = false`。
 - [x] 位置也在建構子決定，於主視窗上置中（`ApplyInitialWindowPlacement` → `CenterOverOwner`）。不指定位置時由 OS 的層疊規則決定，實測會落在離主視窗很遠、甚至另一個螢幕的地方。夾住結果用的是**主視窗所在螢幕**的 `WorkArea`，不是設定視窗自己的——後者反映的正是要取代的那個隨手擺放位置。主視窗最小化時位置回報為離屏值（-32000），該情況改在螢幕工作區置中。
@@ -74,13 +74,26 @@
 - [x] **磁碟與記憶體兩邊都要清**。畫面上每個磁磚都還握著刪檔之前解碼好的 bitmap，而「圖示過期」正是使用者按這顆按鈕的理由。因此 `MainWindow.ResetIconCache()` 在清完磁碟後對整個 workspace 呼叫 `ReleaseIcon()`，再對**有容器的**項目重新載入；離開畫面的項目下次容器實體化時自己會載。
 - [x] 不做二次確認：清掉的東西下一次繪製就會重新擷取回來，確認對話框守的是一個不存在的後果。改以 `InfoBar` 回報清除數量——快取本來就正確時重繪的結果一模一樣，數量是使用者唯一能確認它跑過的訊號。
 
-## 9. 觸發點與在地化
+## 9. 開啟資料夾的檔案瀏覽器
+
+- [x] `FileManagerPath`：右鍵選單「開啟資料夾」改用的第三方檔案瀏覽器（Directory Opus、Total Commander、XYplorer、Files 等）。空字串 = 檔案總管，維持現行行為。
+- [x] 呼叫格式固定為 `<exe> <資料夾>`，資料夾是項目執行檔所在的目錄。不提供參數樣板：這是使用者指定的格式，而且「把資料夾當第一個參數」是這類程式的共同約定。
+  - 參數經 `ProcessStartInfo.ArgumentList` 組出，不手動加引號。手動包引號在磁碟根目錄會壞掉：`"C:\"` 對標準參數解析而言是 `C:"`（反斜線跳脫了結尾引號）。`ArgumentList` 只在含空白時才加引號，而磁碟根目錄不含空白，所以原樣送出 `C:\`，非 MSVC 的解析器（部分檔案瀏覽器以 Delphi 寫成）也讀得一致。
+  - 走 `UseShellExecute = true`，讓要求提權的檔案瀏覽器跳出 UAC 而不是直接失敗。實測 `ArgumentList` 在 ShellExecute 路徑上同樣生效：子行程收到的是完整的單一參數 `C:\` 與 `C:\Program Files\Some App`。
+- [x] 檔案總管維持 `explorer.exe /select,"<exe>"`，會選取該執行檔；第三方程式只收到資料夾，不選取檔案——各家選取檔案的參數互不相同，沒有共同格式可用。
+- [x] **退回檔案總管**：設定的程式已不存在、路徑不是完整路徑（只可能來自手改 `config.json`；相對路徑會以 app 的啟動目錄解析，與使用者無關），或 `Process.Start` 失敗時，改以檔案總管開啟。使用者要的是那個資料夾，不是那支程式。唯一例外是使用者在 UAC 提示按了「否」（`ERROR_CANCELLED`, 1223）：那是使用者的回答，在背後改開檔案總管等於推翻它。
+- [x] 判斷邏輯在 `core/AceRun.Core/Services/FileLocation.cs`（`FolderOf` / `UsableManager` / `InExplorer` / `InManager`），存在與否的檢查以參數注入，可在沒有檔案系統的情況下測試；`MainWindow.OpenFileLocation` 只負責啟動與退回。
+- [x] 設定卡放在「一般」組，形式與快捷鍵卡相同：按鈕顯示目前值並開啟 `.exe` 選擇器，旁邊的 ✕ 改回檔案總管。未設定時按鈕顯示「檔案總管」而非「未設定」——那正是選單會開啟的程式，「未設定」會讓人以為什麼都不會開。按鈕顯示檔名、tooltip 顯示完整路徑，並限制最大寬度，避免過長的檔名擠壓說明欄。
+- [x] 選擇器以目前設定的程式所在資料夾為起始位置（`PickerStart`），自己的 `SettingsIdentifier` 與其他呼叫點分開。picker 為非同步，按鈕仍可按，因此以 `_pickerOpen` 防止開出第二個對話框。
+- [x] 不在設定當下驗證程式是否還在：設定只會由選擇器寫入，而程式日後被移除時，每次點選時的退回已經涵蓋。
+
+## 10. 觸發點與在地化
 
 - [x] ⚙ 選單加入第三項「設定」（Segoe MDL2 `E713`）。`Ctrl+,` 維持開啟該選單不變——選單本身就是設定的入口集合。
 - [x] 托盤選單也加一項「設定」：視窗隱藏時它是唯一的入口。
 - [x] 三份 `.resw` 同步新增設定視窗所需字串，沿用 `Domain_Thing` 的命名慣例。
 
-## 10. 不在本階段範圍
+## 11. 不在本階段範圍
 
 - [ ] Esc 隱藏視窗。
 - [ ] 語言即時切換。
