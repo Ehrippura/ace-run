@@ -179,6 +179,11 @@
   <data name="Settings_CloseToTray_Desc" xml:space="preserve"><value>オフのときは、閉じるボタンで Ace Run を終了します。</value></data>
   <data name="Settings_HideOnLaunch_Header" xml:space="preserve"><value>起動後にウィンドウを隠す</value></data>
   <data name="Settings_HideOnLaunch_Desc" xml:space="preserve"><value>項目を起動したらウィンドウをしまいます。</value></data>
+  <data name="Settings_FileManager_Header" xml:space="preserve"><value>ファイル マネージャー</value></data>
+  <data name="Settings_FileManager_Desc" xml:space="preserve"><value>「ファイルの場所を開く」で起動するプログラムです。フォルダーのパスを引数として渡します。未設定のときはエクスプローラーを使います。</value></data>
+  <data name="Settings_FileManager_Explorer" xml:space="preserve"><value>エクスプローラー</value></data>
+  <data name="Settings_FileManager_Browse" xml:space="preserve"><value>ファイル マネージャーを選択</value></data>
+  <data name="Settings_FileManager_Clear" xml:space="preserve"><value>エクスプローラーに戻す</value></data>
   <data name="Settings_Theme_Header" xml:space="preserve"><value>テーマ</value></data>
   <data name="Settings_Theme_Desc" xml:space="preserve"><value>すぐに反映されます。</value></data>
   <data name="Settings_Theme_System" xml:space="preserve"><value>システム設定に従う</value></data>

@@ -4,6 +4,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Threading.Tasks;
@@ -203,17 +204,48 @@ public sealed partial class MainWindow
     private void OpenFolder_Click(object sender, RoutedEventArgs e)
     {
         if (sender is MenuFlyoutItem { Tag: AppItemViewModel vm })
+            OpenFileLocation(vm.FilePath);
+    }
+
+    /// <summary>ERROR_CANCELLED: the user said no to the UAC prompt.</summary>
+    private const int ErrorCancelled = 1223;
+
+    /// <summary>
+    /// Opens the folder holding <paramref name="filePath"/> in the file manager from the
+    /// settings, or in Explorer with the file selected.
+    /// </summary>
+    /// <remarks>
+    /// A configured file manager that cannot be started — gone from disk, or failing in
+    /// <c>Process.Start</c> — falls through to Explorer: the click asked for the folder, not
+    /// for that program. The one exception is a declined UAC prompt for a file manager that
+    /// runs elevated. That is the user answering, and opening Explorer behind their "no" would
+    /// override it.
+    /// </remarks>
+    private void OpenFileLocation(string filePath)
+    {
+        var folder = FileLocation.FolderOf(filePath, Directory.Exists);
+        if (folder is null) return;
+
+        if (FileLocation.UsableManager(Settings.FileManagerPath, File.Exists) is { } manager)
         {
-            var dir = Path.GetDirectoryName(vm.FilePath);
-            if (!string.IsNullOrEmpty(dir) && Directory.Exists(dir))
-            {
-                Process.Start(new ProcessStartInfo
-                {
-                    FileName = "explorer.exe",
-                    Arguments = $"/select,\"{vm.FilePath}\"",
-                    UseShellExecute = true
-                });
-            }
+            var failure = TryStart(FileLocation.InManager(manager, folder));
+            if (failure is null or Win32Exception { NativeErrorCode: ErrorCancelled }) return;
+        }
+
+        TryStart(FileLocation.InExplorer(filePath));
+    }
+
+    private static Exception? TryStart(ProcessStartInfo psi)
+    {
+        try
+        {
+            Process.Start(psi);
+            return null;
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"Failed to start {psi.FileName}: {ex.Message}");
+            return ex;
         }
     }
 

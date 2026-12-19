@@ -28,6 +28,16 @@ public class AppSettings
     public bool HideOnLaunch { get; set; }
 
     /// <summary>
+    /// The program "Open File Location" starts instead of Explorer, as
+    /// <c>&lt;FileManagerPath&gt; &lt;folder&gt;</c>. Empty = Explorer.
+    /// </summary>
+    /// <remarks>
+    /// Read at the moment the menu item is clicked, so a file manager that has since been
+    /// uninstalled degrades to Explorer rather than to nothing. See 10-settings.md §9.
+    /// </remarks>
+    public string FileManagerPath { get; set; } = string.Empty;
+
+    /// <summary>
     /// Whether the MCP automation interface may talk to this window, and how far.
     /// </summary>
     /// <remarks>

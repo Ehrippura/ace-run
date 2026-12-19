@@ -18,7 +18,7 @@ namespace ace_run;
 
 /// <summary>
 /// The settings surface. A window rather than a <see cref="ContentDialog"/> like the two
-/// manage dialogs: ten cards is taller than a dialog wants to be, and the interaction is
+/// manage dialogs: eleven cards is taller than a dialog wants to be, and the interaction is
 /// apply-on-change, which has no use for the OK/Cancel pair a dialog is built around.
 ///
 /// It never loads its own <see cref="WorkspaceConfig"/>. MainWindow owns the one live copy
@@ -202,6 +202,12 @@ public sealed partial class SettingsWindow : Window
         HideOnLaunchHeader.Text = Loc.GetString("Settings_HideOnLaunch_Header");
         HideOnLaunchDesc.Text = Loc.GetString("Settings_HideOnLaunch_Desc");
 
+        FileManagerHeader.Text = Loc.GetString("Settings_FileManager_Header");
+        FileManagerDesc.Text = Loc.GetString("Settings_FileManager_Desc");
+        ToolTipService.SetToolTip(FileManagerClearButton, Loc.GetString("Settings_FileManager_Clear"));
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(
+            FileManagerClearButton, Loc.GetString("Settings_FileManager_Clear"));
+
         ThemeHeader.Text = Loc.GetString("Settings_Theme_Header");
         ThemeDesc.Text = Loc.GetString("Settings_Theme_Desc");
 
@@ -270,6 +276,7 @@ public sealed partial class SettingsWindow : Window
         UpdateAutomationEnabledState();
 
         UpdateHotkeyDisplay();
+        UpdateFileManagerDisplay();
     }
 
     private static void AddComboItem(ComboBox combo, string text, object tag) =>
@@ -463,6 +470,68 @@ public sealed partial class SettingsWindow : Window
         Settings.Language = tag;
         Persist();
         RestartInfoBar.IsOpen = true;
+    }
+
+    #endregion
+
+    #region File manager
+
+    /// <summary>Identifies this call site to the shell; see <see cref="FilePicker.PickFileAsync"/>.</summary>
+    private const string FileManagerSettingsId = "AceRun.Settings.FileManager";
+
+    /// <summary>
+    /// The SDK picker is asynchronous and leaves the browse button live, so a second click
+    /// would open a second dialog. Same guard as <c>EditItemDialog._pickerOpen</c>.
+    /// </summary>
+    private bool _pickerOpen;
+
+    /// <summary>
+    /// Shows the configured program by file name, with the full path in the tooltip. Nothing
+    /// configured reads as Explorer rather than as "not set": Explorer is what the menu item
+    /// will open, and "not set" would suggest it opens nothing.
+    /// </summary>
+    private void UpdateFileManagerDisplay()
+    {
+        var path = Settings.FileManagerPath;
+        var configured = !string.IsNullOrWhiteSpace(path);
+
+        FileManagerBrowseText.Text = configured
+            ? System.IO.Path.GetFileName(path.Trim())
+            : Loc.GetString("Settings_FileManager_Explorer");
+        ToolTipService.SetToolTip(FileManagerBrowseButton,
+            configured ? path : Loc.GetString("Settings_FileManager_Browse"));
+        FileManagerClearButton.IsEnabled = configured;
+    }
+
+    private async void FileManagerBrowseButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_pickerOpen) return;
+        _pickerOpen = true;
+        try
+        {
+            // Start next to the current choice, so swapping one build of a file manager for
+            // another does not begin with a trek back through Program Files.
+            var start = PickerStart.FirstExisting(
+                System.IO.Directory.Exists, PickerStart.DirectoryOf(Settings.FileManagerPath));
+
+            var path = await FilePicker.PickFileAsync(AppWindow.Id, FileManagerSettingsId, start, ".exe");
+            if (path is null) return;
+
+            Settings.FileManagerPath = path;
+            Persist();
+            UpdateFileManagerDisplay();
+        }
+        finally
+        {
+            _pickerOpen = false;
+        }
+    }
+
+    private void FileManagerClearButton_Click(object sender, RoutedEventArgs e)
+    {
+        Settings.FileManagerPath = string.Empty;
+        Persist();
+        UpdateFileManagerDisplay();
     }
 
     #endregion

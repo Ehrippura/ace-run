@@ -179,6 +179,11 @@
   <data name="Settings_CloseToTray_Desc" xml:space="preserve"><value>When off, closing the window exits Ace Run.</value></data>
   <data name="Settings_HideOnLaunch_Header" xml:space="preserve"><value>Hide after launching</value></data>
   <data name="Settings_HideOnLaunch_Desc" xml:space="preserve"><value>Puts the window away once an item has been launched.</value></data>
+  <data name="Settings_FileManager_Header" xml:space="preserve"><value>File manager</value></data>
+  <data name="Settings_FileManager_Desc" xml:space="preserve"><value>The program Open File Location starts, with the folder as its argument. Uses File Explorer when not set.</value></data>
+  <data name="Settings_FileManager_Explorer" xml:space="preserve"><value>File Explorer</value></data>
+  <data name="Settings_FileManager_Browse" xml:space="preserve"><value>Choose a file manager</value></data>
+  <data name="Settings_FileManager_Clear" xml:space="preserve"><value>Use File Explorer</value></data>
   <data name="Settings_Theme_Header" xml:space="preserve"><value>Theme</value></data>
   <data name="Settings_Theme_Desc" xml:space="preserve"><value>Applies immediately.</value></data>
   <data name="Settings_Theme_System" xml:space="preserve"><value>Use system setting</value></data>
